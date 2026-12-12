@@ -170,36 +170,10 @@ Total                     & 14,368 & 76\% bots \\
 We began by loading cresci-17's nine \texttt{users.csv} files and stacking them into one pandas data frame, with a group column recording which file each account came from to make leave-one-group-out and data selection easier. We also added a label column marking each account as a bot (1) or human (0). Next, we cleaned the data: missing values and \texttt{NULL} strings in the yes/no flags were set to 0 (false), and missing names and descriptions were set to empty strings. Dates came in two formats, Twitter-style strings and millisecond Unix timestamps in one bot group, so we converted all of them to UTC datetimes to allow date arithmetic. Age was computed as the probe time minus the account's creation time, using cresci-17's \texttt{crawled\_at} field, the time each profile was collected. The fake followers group lacks this field, so we used its \texttt{updated} field instead (June 11--12, 2013). TwiBot-22 was loaded separately from its JSON file. Its fields use newer names, which we renamed to match cresci-17 (for example, \texttt{tweet\_count} to \texttt{statuses\_count}), and since it has no collection date, we used the most recent account creation time in the dataset (March 14, 2022) as the probe time for every account. 
 
 \subsection{Feature Extraction}
-%%  * One function, build_features(df, probe), used for both datasets so
-%%    features are computed identically.
-%%  * TwiBot-22 lacks favourites_count, default_profile and
-%%    profile_use_background_image -> 16 shared features (favourites_
-%%    growth_rate is lost too); all cross-dataset experiments use them.
-%%  * Bigram table: the paper's 2M usernames are unspecified, so we used
-%%    ~1M unique TwiBot-22 usernames (labels unused), case-sensitive,
-%%    63-character alphabet, add-one smoothing; probabilities sum to 1.
+Our first version computed features with code tied to cresci-17's columns, so we rewrote it as one general function that takes any data frame and returns the same features, computed identically for both datasets. TwiBot-22 lacks three of the raw fields (favourites count, default profile and background image), which also removes the favourites growth rate. These four features were therefore dropped from cresci-17 for every experiment that involves TwiBot-22, leaving 16 shared features; the within-dataset results in Section~V also report all 20. For the screen-name likelihood, the paper used 2 million usernames from an unspecified source, so we built our bigram table from the roughly 1 million unique usernames in TwiBot-22, without using their labels. We kept upper- and lowercase letters distinct, as the 63-character alphabet requires, and checked that the smoothed probabilities of all 3,969 bigrams sum to 1.
 
 \subsection{Training and Evaluation Protocol}
-%%  Description of each experiment in one or two sentences
-%% so it can be rerun from the text alone:
-%%  1. Within-dataset: StratifiedKFold(5, shuffle, seed 42) on cresci-17,
-%%     20 and 16 features.
-%%  2. Leave-one-group-out (our addition, the proposal's "cross-subtype
-%%     validation"): 80/20 split of genuine accounts once; each round
-%%     trains on train-humans + 7 bot groups, tests on test-humans + the
-%%     held-out group.
-%%  3. Cross-dataset: fit once on all of cresci-17 (16 features), predict
-%%     TwiBot-22 test.
-%%  4. Data selection: genuine + every non-empty subset of the 8 bot
-%%     groups = 2^8 - 1 = 255 candidates; score = CV AUC and TwiBot-22
-%%     val AUC; smallest rank product; winner evaluated once on test.
-%%  5. Logistic regression: same experiments with
-%%     log1p -> StandardScaler -> LogisticRegression(max_iter=1000).
-%%  * Hyperparameters: RF n_estimators=100, random_state=42, all other
-%%    scikit-learn defaults (Gini, sqrt features, unpruned).
-%%  * Environment: Python, pandas, scikit-learn 1.9 \cite{pedregosa2011scikit}.
-%%    Runtime: ~15-30 min for RF data selection, ~2 min for LR.
-All models were implemented in Python with scikit-learn~\cite{pedregosa2011scikit}.
+All models were implemented in Python with scikit-learn~\cite{pedregosa2011scikit}, using 100 trees, \texttt{random\_state=42} and otherwise default settings for the random forest. We ran four experiments. (1) \emph{Within-dataset}: stratified 5-fold cross-validation on cresci-17 with 20 and with 16 features. (2) \emph{Leave-one-group-out}: we split the genuine accounts 80/20 once; each round trains on the 80\% plus seven bot groups and tests on the 20\% plus the held-out group. (3) \emph{Cross-dataset}: train on all of cresci-17 and test on TwiBot-22's test split. (4) \emph{Data selection}: the genuine accounts plus every non-empty subset of the eight bot groups give $2^8-1=255$ candidates, ranked by cresci-17 cross-validation AUC and TwiBot-22 validation AUC; only the winner is evaluated on the test split. We repeated all four with logistic regression (\texttt{max\_iter=1000}).
 
 %% =====================================================================
 \section{Experimental Results}
