@@ -29,7 +29,6 @@
 
 \graphicspath{{../img/}{img/}}
 
-%% Figure that compiles even before the image exists.
 \newcommand{\maybefig}[2]{%
   \IfFileExists{../img/#1}{\includegraphics[width=#2]{#1}}{%
     \IfFileExists{img/#1}{\includegraphics[width=#2]{#1}}{%
