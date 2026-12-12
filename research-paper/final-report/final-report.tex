@@ -50,23 +50,23 @@
 \section{Introduction}
 %% Paper Understanding & Research Context
 
-%% P1 -- Motivation / research problem (~100 words)
+%% P1 -- Motivation / research problem
 Social bots are automated accounts that pose as real people on social media and are used to spread spam and misinformation~\cite{ferrara2016rise}. Many supervised methods exist to detect them, all relying on labeled datasets. These models face two problems. First, many of them need each account's recent tweets, which is slow and costly to collect at scale. Second, they often score nearly perfectly in cross-validation but fail to generalize, either because they encounter bot types that were not present during training, or because the new data was collected differently. A detector that only works on the data it was trained on is of little practical value.
 
-%% P2 -- The paper and its contributions (~120 words)
+%% P2 -- The paper and its contributions
 Yang et al.~\cite{yang2020scalable} address both problems with a detector that is \emph{scalable} and \emph{generalizable}. To make the model scalable, they build 20 features from profile metadata only, ignoring tweets and any other content that is costly to collect and process. To make it generalize, they use \emph{data selection}: instead of training on all available data, they train a model on every combination of their training datasets and keep the one that performs best on data it has not seen. Their two key findings are that (a) no single dataset generalizes well to others, and (b) a selected subset of the data generalizes better than training on all of it.
 
-%% P3 -- What this report does (~130 words)
+%% P3 -- What this report does
 We reproduce Yang et al.~\cite{yang2020scalable} using cresci-17~\cite{cresci2017paradigm}, which the paper used, for training and TwiBot-22~\cite{feng2022twibot}, a 2022 dataset not in the paper, as unseen test data. Unfortunately the paper's datasets are no longer public, so we obtained ours from their respective authors. We recreate the 20 features and the 100-tree random forest, and reproduce cross-validation, cross-dataset testing and data selection. We add leave-one-group-out evaluation, a logistic regression model, and precision, recall and F1. Our results confirm both findings. (a) AUC falls from 0.998 on cresci-17 to 0.606 on TwiBot-22, and (b) data selection raises it to 0.649 (0.707 with logistic regression).
 
 %% =====================================================================
 \section{Background and Related Work}
 %% Prior work
 
-%% P1 -- Feature-based bot detection (~120 words)
+%% P1 -- Feature-based bot detection
 Early detectors such as Botometer~\cite{davis2016botornot,varol2017online} combine thousands of user, content, network and timing features in a random forest. However, they need each account's recent tweets, which requires many API calls per account and makes such detectors hard to scale and expensive. Faster methods use fewer features and simpler models such as logistic regression, and even simpler ones only test how random an account's username looks. Yang et al.~\cite{yang2020scalable} aim for the accuracy of the feature-rich methods with the speed of the fast ones, using a random forest on a small set of features taken only from profile metadata.
 
-%% P2 -- Generalization and the datasets (~130 words)
+%% P2 -- Generalization and the datasets
 Generalization for these models has proven difficult because bots keep evolving and become better at hiding among genuine accounts. Datasets also differ in how and when they were collected, which fields they contain, and how accounts were labeled, all of which strongly affect how well a model transfers to new data. The seven-year gap between the two datasets (2014--15 vs.\ 2022) is an important context for our results: we believe it partly explains why our model did not generalize well, which is consistent with Yang et al.'s findings.
 
 %% =====================================================================
