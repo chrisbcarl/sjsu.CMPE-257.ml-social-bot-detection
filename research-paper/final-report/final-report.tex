@@ -141,14 +141,7 @@ Multiplying the ranks favors models that do well on every test. Yang et al.\ use
 \section{Methodology and Implementation}
 
 \subsection{Datasets}
-%%  * cresci-17 (original MIB release, CSV): 14,368 accounts, 10,894 bots
-%%    in 8 groups, 3,474 humans. The paper's copy was smaller (7,049 bots,
-%%    2,764 humans) because suspended accounts were dropped; we used all.
-%%  * TwiBot-22: 1,000,000 users; official splits 700k train / 200k val /
-%%    100k test; labels from label.csv. We use val for model selection and
-%%    test only for final numbers. Mostly humans (opposite of cresci-17).
-%%  * How you got access (emailed the authors).
-%%  * Describe both datasets, their sizes, splits and how we obtained them.}
+We obtained both datasets by emailing their authors. For training we use the original release of cresci-17~\cite{cresci2017paradigm}, which has 14,368 accounts: 3,474 genuine accounts and 10,894 bots split into eight groups (Table~\ref{tab:cresci}). For testing we use TwiBot-22~\cite{feng2022twibot}, which has 1 million accounts with official splits of 700,000 for training, 200,000 for validation and 100,000 for testing. Unlike cresci-17, it is mostly humans. We use the validation split only to choose models during data selection, and the test split only to report final results.
 
 \begin{table}[t]
 \centering
@@ -174,19 +167,7 @@ Total                     & 14,368 & 76\% bots \\
 \end{table}
 
 \subsection{Preprocessing}
-%% This is where "cleaning was the hardest part"
-%% earns points. Mention each decision briefly:
-%%  * Stacked the 9 users.csv files; kept a group column.
-%%  * Missing flags (default_profile, profile_use_background_image,
-%%    verified) and "NULL" strings -> 0 (False); missing text -> "".
-%%  * Dates: Twitter-format strings, and millisecond Unix timestamps in
-%%    traditional_spambots_1; all converted to UTC datetimes.
-%%  * Probe time: cresci-17 crawled_at; fake_followers lacks it, so we
-%%    used its updated field (June 11-12, 2013). TwiBot-22 has no
-%%    collection date, so we used the newest creation time in the data,
-%%    2022-03-14 02:42 UTC, for all accounts.
-%%  * TwiBot-22 fields renamed (tweet_count -> statuses_count,
-%%    following_count -> friends_count, username -> screen_name).
+We began by loading cresci-17's nine \texttt{users.csv} files and stacking them into one pandas data frame, with a group column recording which file each account came from to make leave-one-group-out and data selection easier. We also added a label column marking each account as a bot (1) or human (0). Next, we cleaned the data: missing values and \texttt{NULL} strings in the yes/no flags were set to 0 (false), and missing names and descriptions were set to empty strings. Dates came in two formats, Twitter-style strings and millisecond Unix timestamps in one bot group, so we converted all of them to UTC datetimes to allow date arithmetic. Age was computed as the probe time minus the account's creation time, using cresci-17's \texttt{crawled\_at} field, the time each profile was collected. The fake followers group lacks this field, so we used its \texttt{updated} field instead (June 11--12, 2013). TwiBot-22 was loaded separately from its JSON file. Its fields use newer names, which we renamed to match cresci-17 (for example, \texttt{tweet\_count} to \texttt{statuses\_count}), and since it has no collection date, we used the most recent account creation time in the dataset (March 14, 2022) as the probe time for every account. 
 
 \subsection{Feature Extraction}
 %%  * One function, build_features(df, probe), used for both datasets so
