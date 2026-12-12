@@ -40,25 +40,6 @@
 
 \maketitle
 
-%% ---------------------------------------------------------------------
-\begin{abstract}
-%%  1. Problem: social bots; detectors look near-perfect in testing but
-%%     fail on new data.
-%%  2. Paper: Yang et al. propose a 20-feature, metadata-only random forest
-%%     (scalable) and data selection (generalizable).
-%%  3. What you did: reproduced it on cresci-17, tested on TwiBot-22 (a
-%%     2022 dataset not in the paper), added leave-one-group-out and
-%%     logistic regression.
-%%  4. Headline numbers: 0.998 CV AUC on cresci-17 -> 0.606 on TwiBot-22;
-%%     data selection -> 0.649; logistic regression + selection -> 0.707.
-%%  5. Conclusion: both of the paper's main claims confirmed; gains smaller
-%%     because all training options come from one dataset.
-\end{abstract}
-
-\begin{IEEEkeywords}
-social bot detection, generalization, data selection, random forest, reproducibility
-\end{IEEEkeywords}
-
 %% =====================================================================
 \section{Introduction}
 %% Paper Understanding & Research Context
@@ -177,6 +158,8 @@ All models were implemented in Python with scikit-learn~\cite{pedregosa2011sciki
 
 %% =====================================================================
 \section{Experimental Results}
+%% Two-column figure: defined here so it prints near Results/Discussion.
+%% If it lands after the references, move this block up.
 \begin{figure*}[t]
 \centering
 \begin{minipage}[t]{0.48\textwidth}\centering
@@ -191,69 +174,32 @@ All models were implemented in Python with scikit-learn~\cite{pedregosa2011sciki
 \label{fig:learned}
 \end{figure*}
 
-\subsection{Within-Dataset Performance}
-%% RF 5-fold CV AUC on cresci-17 = 0.998 +/- 0.001
-%% (20 features), 0.994 (16 features). Matches the paper's "perfect AUC
-%% when trained and tested on any single dataset". Dropping the 4
-%% features barely matters within cresci-17.
-
-\subsection{Leave-One-Group-Out}
-%% Hiding one bot type still gives AUC 0.969-0.998
-%% (lowest: traditional spambots 3). Caveat: test humans always come from
-%% the same group as training humans, so this tests new bots, not new
-%% humans. (Optional: small table or one sentence listing all 8 values:
-%% TS3 0.969, TS4 0.988, FF 0.989, SS3 0.989, SS1 0.990, SS2 0.994,
-%% TS1 0.997, TS2 0.998.)
+\subsection{Within cresci-17}
+The random forest reaches a 5-fold cross-validation AUC of $0.998 \pm 0.001$ with all 20 features and 0.994 with the 16 shared ones, matching the paper's near-perfect within-dataset scores. Holding one bot group out of training still gives AUCs of 0.969 (traditional spambots 3) to 0.998, but the test humans always come from the same group as the training humans.
 
 \subsection{Cross-Dataset Generalization}
-%% Trained on all of cresci-17, the RF
-%% scores 0.606 on TwiBot-22, barely above chance. The drop is from the
-%% new data, not the missing features (0.994 with the same 16 features
-%% in CV). Reproduces the paper's central claim.
+Trained on all of cresci-17, the random forest scores only 0.606 on TwiBot-22 (Fig.~\ref{fig:drop}), barely above chance. Since the same 16 features still give 0.994 within cresci-17, the drop comes from the new data, not the missing features.
 
 \begin{figure}[t]
 \centering
 \maybefig{rf.png}{\linewidth}
-\caption{Random forest AUC within cresci-17 (5-fold CV, 20 and 16 features) and on TwiBot-22 (all bot groups vs.\ selected groups). Dashed line: chance (0.5).}
+\caption{Random forest AUC within cresci-17 (5-fold CV, 20 and 16 features) and on TwiBot-22 (all vs.\ selected bot groups). Dashed line: chance.}
 \label{fig:drop}
 \end{figure}
 
-\subsection{Data Selection}
-%%  * Almost all 255 candidates reach >= 0.97 CV AUC, yet their TwiBot-22
-%%    val AUC spans 0.457-0.593: CV cannot tell good training sets apart.
-%%  * Using all 8 groups ranks 157th (CV) and 88th (val).
-%%  * Selected RF: fake followers + social spambots 2 + traditional
-%%    spambots 3; TwiBot-22 test AUC 0.606 -> 0.649.
-%%  * Striking example: LR trained on traditional spambots 4 alone,
-%%    CV 0.99999 but val 0.477 (worse than chance).
-%% FIGURE: export the 255-candidate scatter plot from the Data Selection
-%% section of classifier.ipynb as img/data-selection.png
-%% (plt.savefig("research-paper/img/data-selection.png", dpi=200,
-%%  bbox_inches="tight") before plt.show()).
+\subsection{Data Selection and Logistic Regression}
+Nearly all 255 candidates reach at least 0.97 cross-validation AUC, yet their TwiBot-22 validation AUC ranges from 0.46 to 0.59 (Fig.~\ref{fig:selection}): cross-validation cannot tell good training sets apart. Training on all eight groups ranks only 157th and 88th on the two tests. The selected set (fake followers, social spambots 2 and traditional spambots 3) raises TwiBot-22 test AUC to 0.649. Logistic regression scores lower within cresci-17 but generalizes better, reaching 0.707 with data selection (Table~\ref{tab:models}).
 
 \begin{figure}[t]
 \centering
 \maybefig{data-selection.png}{\linewidth}
-\caption{Data selection over 255 candidate training sets (genuine accounts plus a subset of cresci-17's 8 bot groups). Nearly all reach $\geq$0.97 CV AUC, yet TwiBot-22 validation AUC varies from 0.46 to 0.59. Star: selected; square: all 8 groups.}
+\caption{Data selection over 255 candidate training sets. Star: selected; square: all 8 bot groups.}
 \label{fig:selection}
-\end{figure}
-
-\subsection{Second Model: Logistic Regression}
-%% LR is slightly worse within cresci-17 (0.995 / 0.960) but better on
-%% TwiBot-22: 0.639 (all groups) and 0.707 (selected: social spambots 2
-%% + traditional spambots 2), our best cross-dataset result. Both models
-%% still drop sharply.
-
-\begin{figure}[t]
-\centering
-\maybefig{rf-v-lr.png}{\linewidth}
-\caption{Random forest vs.\ logistic regression AUC (16 shared features).}
-\label{fig:rflr}
 \end{figure}
 
 \begin{table}[t]
 \centering
-\caption{AUC (and best F1) for both models}
+\caption{AUC and best F1 for both models}
 \label{tab:models}
 \begin{tabular}{lcc}
 \toprule
@@ -261,28 +207,15 @@ Test & RF & LR \\
 \midrule
 cresci-17 CV, 20 features          & 0.998 & 0.995 \\
 cresci-17 CV, 16 features          & 0.994 & 0.960 \\
-TwiBot-22 test, all groups         & 0.606 & 0.639 \\
-TwiBot-22 test, selected groups    & 0.649 & \textbf{0.707} \\
-\midrule
-Best F1, TwiBot-22, all groups     & 0.472 & 0.482 \\
+TwiBot-22, all groups              & 0.606 & 0.639 \\
+TwiBot-22, selected groups         & 0.649 & \textbf{0.707} \\
 Best F1, TwiBot-22, selected       & 0.485 & 0.534 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Precision, Recall and Thresholds}
-%% At threshold 0.5, selection raises RF precision
-%% on TwiBot-22 from 0.368 to 0.475 but lowers recall from 0.535 to
-%% 0.364 (the paper reports the same precision gain). Best threshold
-%% shifts from 0.50 (cresci-17 CV) to 0.23 / 0.12 (TwiBot-22), and best
-%% F1 drops from 0.989 to 0.485.
-
-\subsection{Comparison with the Paper}
-%% same direction everywhere; our gain
-%% (+0.04) matches the paper's gains on its two hardest holdout sets
-%% (gilani-17 +0.04, cresci-rtbust +0.03); we do not see its large gains
-%% (midterm-18 0.83 -> 0.99). Threshold and F1 shift the same way, more
-%% strongly.
+\subsection{Thresholds and Comparison with the Paper}
+At a threshold of 0.5, data selection raises the random forest's precision on TwiBot-22 from 0.368 to 0.475 while recall falls from 0.535 to 0.364, the same precision gain the paper reports. The best threshold drops from 0.50 on cresci-17 to 0.12 on TwiBot-22, and the best F1 from 0.989 to 0.485, the same direction as the paper's shifts (0.48 to 0.32, and 0.94 to 0.77) but stronger (Table~\ref{tab:paper}). Our gain from selection (+0.04) matches the paper's gains on its hardest holdout sets, but not its large ones.
 
 \begin{table}[t]
 \centering
@@ -300,10 +233,8 @@ gilani-17 AUC            & 0.64 & 0.68 & -- & -- \\
 cresci-rtbust AUC        & 0.57 & 0.60 & -- & -- \\
 midterm-18 AUC           & 0.83 & 0.99 & -- & -- \\
 TwiBot-22 AUC            & --   & --   & 0.606 & 0.649 \\
-Best F1, CV              & --   & 0.94 & -- & 0.989 \\
-Best F1, holdout         & --   & 0.77 & -- & 0.485 \\
-Best threshold, CV       & --   & 0.48 & -- & 0.50 \\
-Best threshold, holdout  & --   & 0.32 & -- & 0.12 \\
+Best F1, CV / holdout    & --   & 0.94 / 0.77 & -- & 0.989 / 0.485 \\
+Best threshold, CV / holdout & -- & 0.48 / 0.32 & -- & 0.50 / 0.12 \\
 \bottomrule
 \end{tabular}
 \end{table}
