@@ -185,7 +185,7 @@ All models were implemented in Python with scikit-learn~\cite{pedregosa2011sciki
 \end{figure*}
 
 \subsection{Within cresci-17}
-The random forest reaches a 5-fold cross-validation AUC of $0.998 \pm 0.001$ with all 20 features and 0.994 with the 16 shared ones, matching the paper's near-perfect within-dataset scores. Holding one bot group out of training still gives AUCs of 0.969 (traditional spambots 3) to 0.998, but the test humans always come from the same group as the training humans.
+The random forest reaches a 5-fold cross-validation AUC of $0.998 \pm 0.001$ with all 20 features and 0.994 with the 16 shared ones, matching the paper's near-perfect within-dataset scores. Holding one bot group out of training still gives AUCs of 0.969 (traditional spambots 3) to 0.998, but the test humans always come from the same group as the training humans. The forest relies mostly on the two favourites features (Fig.~\ref{fig:learned}a).
 
 \subsection{Cross-Dataset Generalization}
 Trained on all of cresci-17, the random forest scores only 0.606 on TwiBot-22 (Fig.~\ref{fig:drop}), barely above chance. Since the same 16 features still give 0.994 within cresci-17, the drop comes from the new data, not the missing features.
