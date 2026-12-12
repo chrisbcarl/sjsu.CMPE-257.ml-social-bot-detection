@@ -4,7 +4,7 @@
 %% REFERENCES
 %% ---------------------------------------------------------------------
 %% ** References are every source the report relies on **
-%% Cited:
+%% Cite:
 %%   yang2020scalable - the paper (Sections I, III, V, VI)
 %%   cresci2017paradigm - the cresci-17 dataset used (II, IV-A)
 %%   feng2022twibot - the TwiBot-22 dataset used (II, IV-A)
@@ -67,7 +67,7 @@ We reproduce Yang et al.~\cite{yang2020scalable} using cresci-17~\cite{cresci201
 Early detectors such as Botometer~\cite{davis2016botornot,varol2017online} combine thousands of user, content, network and timing features in a random forest. However, they need each account's recent tweets, which requires many API calls per account and makes such detectors hard to scale and expensive. Faster methods use fewer features and simpler models such as logistic regression, and even simpler ones only test how random an account's username looks. Yang et al.~\cite{yang2020scalable} aim for the accuracy of the feature-rich methods with the speed of the fast ones, using a random forest on a small set of features taken only from profile metadata.
 
 %% P2 -- Generalization and the datasets
-Generalization for these models has proven difficult because bots keep evolving and become better at hiding among genuine accounts. Datasets also differ in how and when they were collected, which fields they contain, and how accounts were labeled, all of which strongly affect how well a model transfers to new data. The seven-year gap between the two datasets (2014--15 vs.\ 2022) is an important context for our results: we believe it partly explains why our model did not generalize well, which is consistent with Yang et al.'s findings.
+Generalization for these models has proven difficult because bots keep evolving and become better at hiding among genuine accounts. Datasets also differ in how and when they were collected, which fields they contain, and how accounts were labeled, all of which strongly affect how well a model generalizes to new data. The seven-year gap between our two datasets (2014--15 vs.\ 2022) is an important context for our results: we believe it partly explains why our model did not generalize well, which is consistent with Yang et al.'s findings.
 
 %% =====================================================================
 \section{Technical Background}
@@ -261,7 +261,7 @@ We only had two datasets, so we could not build the paper's full cross-dataset g
 First, the method assumes every dataset has the same profile fields, which was not true for TwiBot-22. Second, the paper does not say where its 2 million usernames for the likelihood came from, so it cannot be reproduced exactly. Third, it does not explain its metric choices; for bot detection, missing a bot may be worse than flagging a human, so recall deserves more attention, although recall alone would allow flagging many real users. Fourth, the paper does not mention handling class imbalance, even though some candidate training sets are very unbalanced (e.g., 100 bots and 3,474 humans). Finally, it only tests unpruned random forests; our logistic regression results suggest a simpler or more regularized model could generalize better.
 
 \subsection{Response to Presentation Feedback}
-In our presentation, we noted that the paper does not explain its choice of evaluation metrics and that recall matters for bot detection. Our instructor's feedback was to make sure we report these metrics ourselves. We therefore report precision, recall and F1 alongside AUC (Section~V-D and Table~\ref{tab:paper}), which shows that data selection raised precision on TwiBot-22 from 0.368 to 0.475 while lowering recall from 0.535 to 0.364.
+In our presentation, we noted that the paper does not explain its choice of evaluation metrics and that recall matters for bot detection. Dr. Hajihashemi's feedback was to make sure we report these metrics ourselves. We therefore report precision, recall and F1 alongside AUC (Section~V-D and Table~\ref{tab:paper}), which shows that data selection raised precision on TwiBot-22 from 0.368 to 0.475 while lowering recall from 0.535 to 0.364.
 
 %% =====================================================================
 \section{Conclusion}
