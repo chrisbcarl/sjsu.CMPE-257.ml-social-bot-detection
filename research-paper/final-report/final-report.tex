@@ -29,6 +29,15 @@
 
 \graphicspath{{../img/}{img/}}
 
+%% Placeholder for text you still have to write (shows in red in the PDF).
+\newcommand{\fillin}[1]{\textcolor{red}{[\textit{#1}]}}
+
+%% Figure that compiles even before the image exists.
+\newcommand{\maybefig}[2]{%
+  \IfFileExists{../img/#1}{\includegraphics[width=#2]{#1}}{%
+    \IfFileExists{img/#1}{\includegraphics[width=#2]{#1}}{%
+      \fbox{\parbox[c][3cm][c]{0.9\linewidth}{\centering\textcolor{red}{missing figure: #1}}}}}}
+
 \begin{document}
 
 \title{Reproducing ``Scalable and Generalizable Social Bot Detection through Data Selection''}
@@ -156,6 +165,7 @@ Our first version computed features with code tied to cresci-17's columns, so we
 \subsection{Training and Evaluation Protocol}
 All models were implemented in Python with scikit-learn~\cite{pedregosa2011scikit}, using 100 trees, \texttt{random\_state=42} and otherwise default settings for the random forest. We ran four experiments. (1) \emph{Within-dataset}: stratified 5-fold cross-validation on cresci-17 with 20 and with 16 features. (2) \emph{Leave-one-group-out}: we split the genuine accounts 80/20 once; each round trains on the 80\% plus seven bot groups and tests on the 20\% plus the held-out group. (3) \emph{Cross-dataset}: train on all of cresci-17 and test on TwiBot-22's test split. (4) \emph{Data selection}: the genuine accounts plus every non-empty subset of the eight bot groups give $2^8-1=255$ candidates, ranked by cresci-17 cross-validation AUC and TwiBot-22 validation AUC; only the winner is evaluated on the test split. We repeated all four with logistic regression (\texttt{max\_iter=1000}).
 
+
 %% =====================================================================
 \section{Experimental Results}
 %% Two-column figure: defined here so it prints near Results/Discussion.
@@ -243,17 +253,23 @@ Best threshold, CV / holdout & -- & 0.48 / 0.32 & -- & 0.50 / 0.12 \\
 \section{Discussion}
 
 \subsection{Differences from the Published Results}
+Our results support both of the paper's findings, but our gain from data selection is much smaller. We think the main reason is that the paper chose among many datasets from different sources, while all of our candidates come from cresci-17 and share the same human accounts, so there is much less variety to select from. Our cross-validation AUC is also higher than the paper's (0.994 vs.\ 0.95), likely because we cross-validate within a single dataset, while the paper's candidates mix several. Both selected training sets include social spambots 2, which were designed to imitate real users; we suspect they look the most like TwiBot-22's newer bots, but we did not test this.
 
 \subsection{What the Models Learned}
+In the random forest, the two favourites features make up about 60\% of the feature importance (Fig.~\ref{fig:learned}a), since many cresci-17 bots never like tweets. Both features are missing from TwiBot-22, so the model loses its strongest signal, which likely adds to the drop. In logistic regression, high friends counts push toward ``bot'' and high tweet and follower counts toward ``human'' (Fig.~\ref{fig:learned}b), which agrees with the paper's SHAP analysis. The screen-name likelihood barely separates the two classes (mean 0.00179 for humans vs.\ 0.00170 for bots), because cresci-17's bots mostly have normal-looking usernames rather than random strings. Finally, the simpler logistic regression generalized better than the random forest, which suggests the forest partly overfits to cresci-17.
 
 \subsection{Limitations and Sources of Error}
+We only had two datasets, so we could not build the paper's full cross-dataset grid or compute its separability and generalizability scores. Ideally we would have requested two of the paper's datasets in addition to TwiBot-22. Four of the 20 features were missing from TwiBot-22. Several probe times were estimates: the \texttt{updated} field for fake followers, one fixed date for all of TwiBot-22, and the assumption that \texttt{crawled\_at} is in UTC. Our bigram table was built from TwiBot-22 usernames, so it is not fully independent of the test data, even though no labels were used. Each experiment used one random seed and one split, so small differences may not be meaningful, and TwiBot-22's validation split was harder than its test split. We also had no baseline: Botometer's API is limited to 5,000 accounts per month, which is far too few for TwiBot-22's one million, and a paid plan would have cost about \$50 per month.
 
 \subsection{Critique of the Original Paper}
+First, the method assumes every dataset has the same profile fields, which was not true for TwiBot-22. Second, the paper does not say where its 2 million usernames for the likelihood came from, so it cannot be reproduced exactly. Third, it does not explain its metric choices; for bot detection, missing a bot may be worse than flagging a human, so recall deserves more attention, although recall alone would allow flagging many real users. Fourth, the paper does not mention handling class imbalance, even though some candidate training sets are very unbalanced (e.g., 100 bots and 3,474 humans). Finally, it only tests unpruned random forests; our logistic regression results suggest a simpler or more regularized model could generalize better.
 
 \subsection{Response to Presentation Feedback}
+In our presentation, we noted that the paper does not explain its choice of evaluation metrics and that recall matters for bot detection. Our instructor's feedback was to make sure we report these metrics ourselves. We therefore report precision, recall and F1 alongside AUC (Section~V-D and Table~\ref{tab:paper}), which shows that data selection raised precision on TwiBot-22 from 0.368 to 0.475 while lowering recall from 0.535 to 0.364.
 
 %% =====================================================================
 \section{Conclusion}
+We reproduced Yang et al.'s bot detector using cresci-17 and TwiBot-22 and confirmed both of the paper's main findings. A random forest that scores 0.998 AUC within cresci-17 drops to 0.606 on TwiBot-22, and data selection raises this to 0.649, or 0.707 with logistic regression. The main lesson is that high cross-validation scores say little about how a detector will do on new data, and that data selection helps but needs diverse training data to work well. The project also taught us that research data is not free: we had to request access from the dataset authors, and cleaning the data took far longer than training the models. For future work, we would add more of the paper's datasets, try pruned forests and other models, repeat the experiments with several random seeds, and compare against Botometer.
 
 %% =====================================================================
 \section{Code and Reproducibility}
