@@ -3,17 +3,17 @@
 %% ---------------------------------------------------------------------
 %% REFERENCES
 %% ---------------------------------------------------------------------
-%% References are every source the report relies on
+%% ** References are every source the report relies on **
 %% Cite:
-%%   yang2020scalable   the paper (Sections I, III, V, VI)
-%%   cresci2017paradigm the cresci-17 dataset you used (II, IV-A)
-%%   feng2022twibot     the TwiBot-22 dataset you used (II, IV-A)
-%%   davis2016botornot, varol2017online  Botometer / prior detectors (II)
-%%   ferrara2016rise    motivation: what social bots are (I)
-%%   breiman2001random  random forests (III-C)
-%%   fawcett2006roc     ROC / AUC (III-E)
-%%   pedregosa2011scikit scikit-learn, the library you used (IV-D)
-%%   sklearn-docs (optional) scikit-learn docs, for default settings (III-C)
+%%   yang2020scalable - the paper (Sections I, III, V, VI)
+%%   cresci2017paradigm - the cresci-17 dataset used (II, IV-A)
+%%   feng2022twibot - the TwiBot-22 dataset used (II, IV-A)
+%%   davis2016botornot, varol2017online - Botometer / prior detectors (II)
+%%   ferrara2016rise - motivation: what social bots are (I)
+%%   breiman2001random  - random forests (III-C)
+%%   fawcett2006roc - ROC / AUC (III-E)
+%%   pedregosa2011scikit scikit-learn - the library used (IV-D)
+%%   sklearn-docs - scikit-learn docs, for default settings (III-C)
 %% =====================================================================
 
 \documentclass[conference,12pt]{IEEEtran}
@@ -28,9 +28,6 @@
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{../img/}{img/}}
-
-%% Placeholder for text you still have to write (shows in red in the PDF).
-\newcommand{\fillin}[1]{\textcolor{red}{[\textit{#1}]}}
 
 %% Figure that compiles even before the image exists.
 \newcommand{\maybefig}[2]{%
@@ -169,7 +166,6 @@ All models were implemented in Python with scikit-learn~\cite{pedregosa2011sciki
 %% =====================================================================
 \section{Experimental Results}
 %% Two-column figure: defined here so it prints near Results/Discussion.
-%% If it lands after the references, move this block up.
 \begin{figure*}[t]
 \centering
 \begin{minipage}[t]{0.48\textwidth}\centering
