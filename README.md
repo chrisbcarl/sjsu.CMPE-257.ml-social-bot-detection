@@ -19,13 +19,13 @@ SJSU 2026F CMPE 257 - Scalable and Generalizable Social Bot Detection through Da
 
     > CONFIRMED - `cresci-17` could be data selected to improve generalizability.
 
-    |Test                                                                        |Features|Data Selection|AUC      |
-    |---                                                                         |---     |---           |---      |
-    |$\text{cresci-17}$ cross-validation                                         |20      |-             |0.998    |
-    |$\text{cresci-17}$ cross-validation                                         |16      |-             |0.994    |
-    |$\text{cresci-17} \rightarrow \text{TwiBot-22} + \text{Random Forest}$      |16      |$\times$      |**0.606**|
-    |$\text{cresci-17} \rightarrow \text{TwiBot-22} + \text{Random Forest}$      |16      |$\checkmark$  |**0.649**|
-    |$\text{cresci-17} \rightarrow \text{TwiBot-22} + \text{Logistic Regression}$|16      |$\checkmark$  |**0.707**|
+    |Train      |Test                          |Model            |Features|Data Selection|AUC      |
+    |---        |---                           |---              |---     |---           |---      |
+    |`cresci-17`|`cresci-17` (cross-validation)|Random Forest    |20      |-             |0.998    |
+    |`cresci-17`|`cresci-17` (cross-validation)|Random Forest    |16      |-             |0.994    |
+    |`cresci-17`|`TwiBot-22` (unseen)          |Random Forest    |16      |$\times$      |**0.606**|
+    |`cresci-17`|`TwiBot-22` (unseen)          |Random Forest    |16      |$\checkmark$  |**0.649**|
+    |`cresci-17`|`TwiBot-22` (unseen)          |Linear Regression|16      |$\checkmark$  |**0.707**|
 
 
 ## Reports and Files
