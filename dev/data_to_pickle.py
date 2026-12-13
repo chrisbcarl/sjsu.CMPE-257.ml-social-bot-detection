@@ -3,8 +3,9 @@ import pickle
 import warnings
 import pandas as pd
 
+
 def data_to_pickle(filepath, pickle_filepath, skip_exists=False):
-    # type: (str, str) -> list[tuple[str, str]]
+    # type: (str, str, bool) -> list[tuple[str, str]]
     changed_columns = []
     if not skip_exists and os.path.isfile(pickle_filepath) and os.path.getsize(filepath) / os.path.getsize(pickle_filepath) > 0.3:
         changed_columns += [('pickle', 'exists')]
@@ -30,20 +31,19 @@ def data_to_pickle(filepath, pickle_filepath, skip_exists=False):
             changed_columns.append((col, 'category'))
             continue
 
-
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             try:
-                    df[col] = pd.to_numeric(df[col])
-                    changed_columns.append((col, 'int/float'))
-                    continue
+                df[col] = pd.to_numeric(df[col])
+                changed_columns.append((col, 'int/float'))
+                continue
             except Exception:
                 pass
 
             try:
-                    df[col] = pd.to_datetime(df[col])
-                    changed_columns.append((col, 'datetime'))
-                    continue  # useless, but keeps the pattern
+                df[col] = pd.to_datetime(df[col])
+                changed_columns.append((col, 'datetime'))
+                continue  # useless, but keeps the pattern
             except Exception:
                 pass
 

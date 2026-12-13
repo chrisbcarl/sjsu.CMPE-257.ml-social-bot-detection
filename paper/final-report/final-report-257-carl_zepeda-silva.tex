@@ -1,0 +1,322 @@
+%% =====================================================================
+%% CMPE 257 Final Report -- Reproduction of Yang et al. (AAAI 2020)
+%% ---------------------------------------------------------------------
+%% modifications
+%% 2026-12-13 - chriscarl - version 2 with some edits improving tense and math formula explanation
+%% =====================================================================
+
+\documentclass[conference,12pt]{IEEEtran}
+\pagestyle{plain}
+
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../img/}{img/}}
+
+\newcommand{\maybefig}[2]{%
+  \IfFileExists{../img/#1}{\includegraphics[width=#2]{#1}}{%
+    \IfFileExists{img/#1}{\includegraphics[width=#2]{#1}}{%
+      \fbox{\parbox[c][3cm][c]{0.9\linewidth}{\centering\textcolor{red}{missing figure: #1}}}}}}
+
+\begin{document}
+
+\title{Reproducing ``Scalable and Generalizable Social Bot Detection through Data Selection''}
+
+\author{\IEEEauthorblockN{Chris Carl and Jehu Zepeda-Silva}
+\IEEEauthorblockA{CMPE 257: Machine Learning, San Jos\'e State University\\
+\{chris.carl, jehu.zepeda-silva\}@sjsu.edu\\
+{\footnotesize Code: \url{https://github.com/chrisbcarl/sjsu.CMPE-257.ml-social-bot-detection}}}}
+
+\maketitle
+\thispagestyle{plain}
+
+%% =====================================================================
+\section{Introduction}
+Social bots are automated accounts that pose as real people on social media and are used to spread spam and misinformation~\cite{ferrara2016rise}. Many supervised methods exist to detect them, all relying on labeled datasets. These models face two problems. First, many of them need each account's recent tweets, which is slow and costly to collect at scale. Second, they often score nearly perfectly in cross-validation but fail to generalize, either because they encounter bot types that were not present during training, or because the new data was collected differently. A detector that only works on the data it was trained on is of little practical value.
+
+%% The paper and its contributions
+Yang et al.~\cite{yang2020scalable} address both problems with a detector that is \emph{scalable} and \emph{generalizable}. To make the model scalable, they build 20 features from profile metadata only, ignoring tweets and any other content that is costly to collect and process. To make it generalize, they use \emph{data selection}: instead of training on all available data, they train a model on every combination of their training datasets and keep the one that performs best on data it has not seen. Their two key findings are that (a) no single dataset generalizes well to others, and (b) a selected subset of the data generalizes better than training on all of it.
+
+%% What this report does
+We reproduce Yang et al.\ using two datasets, both licenced and require written authorization by the proprietors to accesss. First is \texttt{cresci-17}, a dataset utilized in the original Yang et al.\ paper, and access granted through Dr. Stefano Cresci~\cite{cresci2017paradigm}. Second is \texttt{TwiBot-22}, a dataset not utilized in the original paper as test data, and access granted through PhD candidate Shangbin Feng~\cite{feng2022twibot}. We recreated the 20 features and the 100-tree Random Forest, and reproduce cross-validation, cross-dataset testing and data selection. We add leave-one-group-out evaluation, a Logistic Regression model, and precision, recall and F1. Our results confirm both findings. (a) AUC falls from 0.998 on \texttt{cresci-17} to 0.606 on \texttt{TwiBot-22}, and (b) data selection raises it to 0.649 (0.707 with Logistic Regression).
+
+%% =====================================================================
+\section{Background and Related Work}
+%% Prior work
+
+%% Feature-based bot detection
+Early detectors such as Botometer~\cite{davis2016botornot,varol2017online} combine thousands of user, content, network and timing features in a Random Forest. However, they need each account's recent tweets, which requires many API calls per account and makes such detectors hard to scale and expensive. Faster methods use fewer features and simpler models such as Logistic Regression, and even simpler ones only test how random an account's username looks. Yang et al.\ aim for the accuracy of the feature-rich methods with the speed of the fast ones, using a Random Forest on a small set of features taken only from profile metadata.
+
+%% Generalization and the datasets
+Generalization for these models has proven difficult because bots keep evolving and become better at hiding among genuine accounts. Datasets also differ in how and when they were collected, which fields they contain, and how accounts were labeled, all of which strongly affect how well a model generalizes to new data. The seven-year gap between our two datasets (2014--15 vs.\ 2022) is an important context for our results: we believe it partly explains why our model did not generalize well, which is consistent with Yang et al.'s findings.
+
+%% =====================================================================
+\section{Technical Background}
+
+\subsection{Problem Formulation}
+\label{subsec:problem}
+We treat bot detection as binary classification. Each account $i$ has a feature vector $\mathbf{x}_i$ and a label $y_i \in \{0, 1\}$, where $1$ means a bot account and $0$ a genuine account. Our model outputs a bot score $s_i = P(y_i = 1 \mid \mathbf{x}_i) \in [0, 1]$, and a threshold $t$ turns the score into a decision: the account is labeled a bot if $s_i \geq t$. AUC is computed from the scores alone, while precision, recall and F1 depend on the choice of $t$. We assume that the labels are correct, that accounts are independent of each other, and that every feature is available in each dataset (which holds for \texttt{TwiBot-22} only for the 16 shared features).
+
+\subsection{Features}
+\label{subsec:features}
+Following Yang et al., all 20 features come from user profiles--not tweet content: 8 raw fields (counts of tweets, followers, friends, ``favourites'' and lists, plus three yes/no flags), 5 rates (each count divided by the account's age in hours), the followers-to-friends ratio (followers over $\max(\text{friends},1)$), 5 string features (lengths and digit counts of the screen and display names, and the description length), and the screen-name likelihood.
+
+The account's age is only used to compute the rates and is not a feature itself, since the paper found that including it lowered accuracy. Age is measured at the \emph{probe time}, the moment the profile was collected:
+\begin{equation*}
+  \text{age}_i = \max\!\left(\frac{t_{\text{probe}} - t_{\text{created},i}}{1\,\text{h}},\,1\right),\quad
+  \text{rate}_i = \frac{\text{count}_i}{\text{age}_i}
+\end{equation*}
+
+The screen-name likelihood scores how ``normal'' a username looks. We reproduced it to the best of our ability with principled reasoning. Chosing a smoothing factor $\alpha = 1$, and knowing that Twitter screen names can only use 63 characters (ASCII letters, digits and underscores), the set of all grams $G$ has $\vert G \vert=63$. The number of possible bigrams ($n=2$), or pairs of neighboring characters, is $\alpha \times G^n = 3{,}969$. We count the total number of bigram occurances $c(b)$ in the set of reference usernames $U$ as $N$, and add smoothing factor $\alpha=1$ to every count so that unseen bigrams do not get a probability of zero. See Section~\ref{subsec:feature-extraction} for a discussion on the reference username set. A username $u$'s likelihood $L(u)$ is the geometric mean of its bigram probabilities, which we compute using log-likelihood of $b_1, \dots, b_n$ to avoid round-off error. Random-looking usernames have likelihood $L(\texttt{xq7z\_k3})\simeq0$.
+\begin{equation*}
+  P(b) = \dfrac{(c(b) + \alpha)}{(N + \alpha \times G^{n})},\quad
+  L(u) = \exp\!\Big(\frac{1}{n}\sum_{j=1}^{n}\log P(b_j)\Big)
+\end{equation*}
+
+\subsection{Random Forest}
+\label{subsec:rf}
+Like the paper, we use a Random Forest of 100 trees per candidate model. A Random Forest~\cite{breiman2001random} is an ensemble of decision trees, each trained on a bootstrap sample of the accounts. At every node, a tree looks at a random subset of about $\sqrt{d}$ of the $d$ features and picks the split that most reduces the Gini impurity of the two resulting groups:
+\begin{equation*}
+  G(S) = 1 - \sum_{k\in\{0,1\}} p_k^2
+\end{equation*}
+$p_k$ is the fraction of accounts in group $S$ with label $k$. A pure group (all bots or all humans) has $G = 0$. A Random Forest features' importance is the total decrease in Gini impurity from its splits, averaged over all trees. The paper did not specify any pre or post pruning behavior, so we used \texttt{scikit-learn}'s defaults~\cite{sklearn-docs}, which grow each tree until its leaves are pure. We note that any model produced with this approach will overfit and discuss this limiation in Section~\ref{subsec:critique}.
+
+\subsection{Logistic Regression}
+\label{subsec:lr}
+We included Logistic Regression as a second model, which gives each feature a weight and turns their weighted sum into a bot likelihood between $(0, 1)$, $s_i = \sigma(\mathbf{w}^\top\mathbf{x}_i + b)$. It is trained by minimizing the log loss with L2 regularization (using \texttt{scikit-learn} defaults, $\alpha = 1.0$):
+\begin{equation*}
+  \mathcal{L}(\mathbf{w}) = -\frac{1}{m}\sum_{i=1}^{m}\big[y_i\log s_i + (1-y_i)\log(1-s_i) + \frac{\alpha}{m}\lVert\mathbf{w}\rVert^2 \big]
+\end{equation*}
+The first term heavily penalizes confident wrong predictions, and the second keeps the weights small. Because the model draws a single straight boundary between bots and humans, it is less flexible than a Random Forest. It is also sensitive to feature scale, so we first apply $\log(1+x)$ to tame the very large counts and then standardize every feature, fitting both steps on the training data only.
+
+\subsection{Evaluation Metrics}
+\label{subsec:eval}
+We also calculate AUC, the area under the ROC curve~\cite{fawcett2006roc}: the probability that a randomly chosen bot receives a higher bot score than a randomly chosen human.
+\begin{equation*}
+  \text{AUC} = \frac{1}{|B||H|}\sum_{b\in B}\sum_{h\in H}\Big(\mathbf{1}[s_b>s_h]+\tfrac{1}{2}\mathbf{1}[s_b=s_h]\Big)
+\end{equation*}
+$B$ and $H$ are the sets of bots and humans. An AUC of 0.5 means random guessing and 1 means perfect separation. Unlike accuracy, AUC needs no threshold and is not heavily influenced by class imbalance. As an example, \texttt{cresci-17} is 76\% bots, so labeling every account a bot gives 76\% accuracy but only 0.5 AUC. Yang et al.\ reported only F1 due to its harmonic relationship between precision and recall, however we additionally report precision \textit{and} recall at threshold $t$, and address this in Section~\ref{subsec:critique}.
+\begin{equation*}
+  F_1 = \frac{2PR}{P+R},\quad P=\frac{TP}{TP+FP},\quad R=\frac{TP}{TP+FN}
+\end{equation*}
+Within one dataset, we use stratified 5-fold cross-validation.
+
+\subsection{Data Selection}
+\label{subsec:data-selection}
+Due to the datasets we had access to, we could not directly replicate the paper's data selection methodology. Our attempt to replicate their high number of candidate models is described in Section~\ref{subsec:training}.
+
+Yang et al.\ trained a candidate model on every combination of the available training data and scored each candidate on the other datasets via AUC. The candidate models were Spearman ranked on each test (1 = best). Multiplying the ranks favors models that do well on every test, so the researchers reasoned that chosing the candidate model with the smallest product of ranks would generalize better. They gathered 247 candidates models using their combinations of datasets and six tests and selected three candidates in their performance conclusions.
+\begin{equation*}
+  m^{*} = \arg\min_{m}\;\prod_{k}\text{rank}_k(m)
+\end{equation*}
+
+%% =====================================================================
+\section{Methodology and Implementation}
+
+\subsection{Datasets}
+\label{subsec:datasets}
+We obtained both datasets by emailing their authors. For training we used the original \texttt{cresci-17}~\cite{cresci2017paradigm} dataset, which has 14,368 accounts: 3,474 genuine accounts and 10,894 bots split into eight groups (Table~\ref{tab:cresci}). For testing we used \texttt{TwiBot-22}~\cite{feng2022twibot}, which has 1 million accounts with official splits of 700,000 for training, 200,000 for validation and 100,000 for testing. Unlike \texttt{cresci-17}, it is mostly humans. We use the validation split only to choose models during data selection, and the test split only to report final results.
+
+\begin{table}[t]
+\centering
+\caption{cresci-17 groups used in this study}
+\label{tab:cresci}
+\begin{tabular}{lrr}
+\toprule
+Group & Accounts & Label \\
+\midrule
+Genuine accounts          & 3,474 & human \\
+Social spambots 1         &   991 & bot \\
+Social spambots 2         & 3,457 & bot \\
+Social spambots 3         &   464 & bot \\
+Traditional spambots 1    & 1,000 & bot \\
+Traditional spambots 2    &   100 & bot \\
+Traditional spambots 3    &   403 & bot \\
+Traditional spambots 4    & 1,128 & bot \\
+Fake followers            & 3,351 & bot \\
+\midrule
+Total                     & 14,368 & 76\% bots \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Preprocessing}
+\label{subsec:preprocessing}
+\texttt{cresci-17} was proceesed by stacking the nine \texttt{users.csv} files into one pandas data frame and adding a "group" column indicating which file each account came from to make leave-one-group-out and data selection easier. We also added a label column marking each account as a bot (1) or human (0). We cleaned the data: missing values and \texttt{NULL} strings in the yes/no flags were set to 0 (false), and missing names and descriptions were set to empty strings. Dates came in two formats, Twitter-style strings and millisecond Unix timestamps in one bot group, so we converted all of them to UTC datetimes to allow date arithmetic. Age was computed as the probe time minus the account's creation time, using \texttt{cresci-17}'s \texttt{crawled\_at} field, the time each profile was collected. The fake followers group within \texttt{cresci-17} lacks this field, so we used its \texttt{updated} field instead (June 11--12, 2013).
+
+\texttt{TwiBot-22} was loaded iteratively from its \texttt{user.json} file due to its large size. Its fields use newer names which we renamed to match \texttt{cresci-17} (for example, \texttt{tweet\_count} to \texttt{statuses\_count}). Since it has no \texttt{crawled\_at} field or collection datae, we used the most recent account creation time in the dataset (March 14, 2022) as the probe time for every account.
+
+\subsection{Feature Extraction}
+\label{subsec:feature-extraction}
+Our first version computed features with code tied to \texttt{cresci-17}'s columns, so we rewrote it as one general function that takes any data frame and returns the same features, computed identically for both datasets.
+
+\texttt{TwiBot-22} lacks three of the raw fields (``favourites'' count, default profile and background image), which also removes the ``favourites'' growth rate. These four features were therefore dropped from \texttt{cresci-17} for every experiment that involves \texttt{TwiBot-22}, leaving 16 shared features; the within-dataset results in Section~\ref{subsec:within-cresci-17} also report all 20.
+
+For the screen-name likelihood, the paper used 2 million usernames from an unspecified source, so we built our bigram table from the roughly 1 million unique usernames in \texttt{TwiBot-22}, without using their labels. We kept upper- and lowercase letters distinct, as the 63-character alphabet requires, and checked that the smoothed probabilities of all 3,969 bigrams sum to 1.
+
+\subsection{Training and Evaluation Protocol}
+\label{subsec:training}
+All models were implemented in Python with \texttt{scikit-learn}~\cite{pedregosa2011scikit}, using 100 trees, \texttt{random\_state=42} and otherwise default settings for the Random Forest. We ran four experiments creating Random Forest models and repeated them creating Logistic Regression models (also using  defaults  like \texttt{max\_iter=1000}).
+
+(1) \emph{Within-dataset}: stratified 5-fold cross-validation on \texttt{cresci-17} with 20 and with 16 features.
+
+(2) \emph{Leave-one-group-out}: we split the genuine accounts 80/20 once; each round trains on the 80\% plus seven bot groups and tests on the 20\% plus the held-out group.
+
+(3) \emph{Cross-dataset}: train on all of \texttt{cresci-17} and test on \texttt{TwiBot-22}'s test split.
+
+(4) \emph{Data selection}: the genuine accounts plus every non-empty subset of the eight bot groups give $2^8-1=255$ candidates, ranked by \texttt{cresci-17} cross-validation AUC and \texttt{TwiBot-22} validation AUC; only the winner is evaluated on the test split.
+
+
+%% =====================================================================
+\section{Experimental Results}
+%% Two-column figure: defined here so it prints near Results/Discussion.
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.48\textwidth}\centering
+  \maybefig{feature-importance.png}{\linewidth}\\[2pt]
+  {\small (a) Random Forest: mean decrease in Gini impurity}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}\centering
+  \maybefig{lr-weights.png}{\linewidth}\\[2pt]
+  {\small (b) Logistic Regression weights (positive = bot-like)}
+\end{minipage}
+\caption{What each model learned on \texttt{cresci-17}. (a) The ``favourites'' features, which \texttt{TwiBot-22} lacks, account for about 60\% of the forest's importance. (b) High friends counts push toward ``bot'', high tweet and follower counts toward ``human''.}
+\label{fig:learned}
+\end{figure*}
+
+\subsection{Within \texttt{cresci-17}}
+\label{subsec:within-cresci-17}
+The Random Forest reaches a 5-fold cross-validation AUC of $0.998 \pm 0.001$ with all 20 features and 0.994 with the 16 shared ones, \textbf{replicating} the paper's near-perfect within-dataset scores. Holding one bot group out of training still gives AUCs of 0.969 (traditional spambots 3) to 0.998, but the test humans always come from the same group as the training humans. The forest relies mostly on the two ``favourites'' features (Fig.~\ref{fig:learned}a).
+
+\subsection{Cross-Dataset Generalization}
+\label{subsec:generalization}
+Trained on all of \texttt{cresci-17}, the Random Forest scores only 0.606 on \texttt{TwiBot-22} (Fig.~\ref{fig:drop}), barely above chance. Since the same 16 features still give 0.994 within \texttt{cresci-17}, we conclude that the performance drop comes from the model's inability to generalize to new data, not the missing features.
+
+\begin{figure}[t]
+\centering
+\maybefig{rf.png}{\linewidth}
+\caption{Random Forest AUC within \texttt{cresci-17} (5-fold CV, 20 and 16 features) and on \texttt{TwiBot-22} (all vs.\ selected bot groups). Dashed line: chance.}
+\label{fig:drop}
+\end{figure}
+
+\subsection{Data Selection and Logistic Regression}
+\label{subsec:data-selection}
+Nearly all 255 candidates reach at least 0.97 cross-validation AUC, yet their \texttt{TwiBot-22} validation AUC ranges from 0.46 to 0.59 (Fig.~\ref{fig:selection}): cross-validation cannot tell good training sets apart. Training on all eight groups ranks only 157th and 88th on the two tests. The selected set (fake followers, social spambots 2 and traditional spambots 3) raises \texttt{TwiBot-22} test AUC to 0.649. Logistic Regression scores lower within \texttt{cresci-17} but generalizes better, reaching 0.707 with data selection (Table~\ref{tab:models}).
+
+\begin{figure}[t]
+\centering
+\maybefig{data-selection.png}{\linewidth}
+\caption{Data selection over 255 candidate training sets. Star: selected; square: all 8 bot groups.}
+\label{fig:selection}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{AUC and best F1 for both models}
+\label{tab:models}
+\begin{tabular}{lcc}
+\toprule
+Test & RF & LR \\
+\midrule
+cresci-17 CV, 20 features          & 0.998 & 0.995 \\
+cresci-17 CV, 16 features          & 0.994 & 0.960 \\
+TwiBot-22, all groups              & 0.606 & 0.639 \\
+TwiBot-22, selected groups         & 0.649 & \textbf{0.707} \\
+Best F1, \texttt{TwiBot-22}, selected       & 0.485 & 0.534 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Thresholds and Comparison with the Paper}
+\label{subsec:thresholds}
+At a threshold of 0.5, data selection raises the Random Forest's precision on \texttt{TwiBot-22} from 0.368 to 0.475 while recall falls from 0.535 to 0.364, the same precision gain the paper reports. The best threshold drops from 0.50 on \texttt{cresci-17} to 0.12 on \texttt{TwiBot-22}, and the best F1 drops from 0.989 to 0.485--the same direction as the paper's shifts (0.48 to 0.32, and 0.94 to 0.77) but stronger (Table~\ref{tab:paper}). Our gain from selection (+0.04) matches the paper's gains on its hardest holdout sets, but not its large ones.
+
+\begin{table}[t]
+\centering
+\caption{Paper (Table 4, Fig.~4) vs.\ our reproduction (RF)}
+\label{tab:paper}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Paper} & \multicolumn{2}{c}{Ours} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Metric & All & Sel. & All & Sel. \\
+\midrule
+5-fold CV AUC            & 0.95 & 0.98 & 0.994 & 0.997 \\
+gilani-17 AUC            & 0.64 & 0.68 & -- & -- \\
+cresci-rtbust AUC        & 0.57 & 0.60 & -- & -- \\
+midterm-18 AUC           & 0.83 & 0.99 & -- & -- \\
+TwiBot-22 AUC            & --   & --   & 0.606 & 0.649 \\
+Best F1, CV / holdout    & --   & 0.94 / 0.77 & -- & 0.989 / 0.485 \\
+Best threshold, CV / holdout & -- & 0.48 / 0.32 & -- & 0.50 / 0.12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% =====================================================================
+\section{Discussion}
+
+\subsection{Differences from the Published Results}
+\label{subsec:differences}
+Our results support both of the paper's key findings, but our performance gain from data selection is much smaller. We beleive the main reason is that Yang et al.'s breadth of test datasets better informed candidate model selection than all of our candidates coming from a single dataset, \texttt{cresci-17}, and shared the same human accounts during training. Our cross-validation AUC is also higher than the paper's (0.994 vs.\ 0.95), likely because we cross-validated within a single dataset, while the paper's candidates mix several. Both selected training sets include social spambots 2, which were designed to imitate real users. We suspect they look the most like \texttt{TwiBot-22}'s newer bots, but we did not test this.
+
+\subsection{What the Models Learned}
+\label{subsec:models-learned}
+In the Random Forest, the two ``favourites'' features make up about 60\% of the feature importance (Fig.~\ref{fig:learned}a), since many \texttt{cresci-17} bots never like tweets. Both features are missing from \texttt{TwiBot-22}, so the model loses its strongest signal, which likely adds to the drop. In Logistic Regression, high friends counts push toward ``bot'' and high tweet and follower counts toward ``human'' (Fig.~\ref{fig:learned}b), which agrees with the paper's SHAP analysis. The screen-name likelihood barely separates the two classes (mean 0.00179 for humans vs.\ 0.00170 for bots), because \texttt{cresci-17}'s bots mostly have normal-looking usernames rather than random strings. Finally, the simpler Logistic Regression generalized better than the Random Forest, which suggests that the forest (as configured with defaults) overfitted to \texttt{cresci-17}.
+
+\subsection{Limitations and Sources of Error}
+\label{subsec:limitations}
+We only had two datasets, so we could not build the paper's full cross-dataset grid or compute its separability and generalizability scores. Ideally we would have requested two of the paper's datasets in addition to \texttt{TwiBot-22}.
+
+Four of the 20 features were missing from \texttt{TwiBot-22}. Several probe times were estimates: the \texttt{updated} field for fake followers, one fixed date for all of \texttt{TwiBot-22}, and the assumption that \texttt{crawled\_at} is in UTC.
+
+Our bigram table was built from \texttt{TwiBot-22} usernames, so it is not independent of the test data, therefore \textit{data leakage} has occured. Each experiment used one random seed and one split, so small differences may not be meaningful, and \texttt{TwiBot-22}'s validation split was harder than its test split.
+
+We also could not replicate the paper's baseline. Botometer's API is limited to 5,000 accounts per month, free of charge, which is far too few to evaluate \texttt{TwiBot-22}'s one million accounts, and a paid plan would have cost \$50.00 per month~\cite{botometer}--prohibitively expensive given the absence of grant funding.
+
+\subsection{Critique of Yang et al.'s paper}
+\label{subsec:critique}
+First, the method assumes every dataset has the same user account features, which was not true for \texttt{TwiBot-22} and may not be true for future datasets, particularly if Twitter changes its API.
+
+Second, the paper does not say where its 2 million usernames for the bigram probability distribution came from, so it cannot be reproduced exactly.
+
+Third, it does not explain its metric choices; for bot detection, missing a bot may be worse than flagging a human, so recall deserves more attention, although recall alone would allow flagging many real users.
+
+Fourth, the paper does not mention handling class imbalance, even though some candidate training sets are very unbalanced (e.g., 100 bots and 3,474 humans).
+
+Finally, it only tests unpruned Random Forests; our Logistic Regression results suggest a simpler, less complex model like pre-pruned Random Forest could generalize better.
+
+\subsection{Response to Presentation Feedback}
+\label{subsec:presentation-response}
+In our presentation, we noted that the paper does not explain its choice of evaluation metrics and that recall matters for bot detection. Dr. Hajihashemi's feedback was to make sure we report these metrics ourselves. We therefore report precision, recall and F1 alongside AUC (Section~V-D and Table~\ref{tab:paper}), which shows that data selection raised precision on \texttt{TwiBot-22} from 0.368 to 0.475 while lowering recall from 0.535 to 0.364.
+
+%% =====================================================================
+\section{Conclusion}
+We reproduced Yang et al.'s bot detector using the \texttt{cresci-17} and \texttt{TwiBot-22} datasets, confirming both of the paper's key findings:
+Firstly, high cross-validation scores say little about how a detector will do on new data. Secondly, that data selection alone improves performance but diverse training data is also beneficial.
+
+A Random Forest that scores 0.998 AUC within \texttt{cresci-17} drops to 0.606 on \texttt{TwiBot-22}, and data selection raises this to 0.649. We've found that lesss complex models that can achieve even greater performance through data selection like 0.707 with Logistic Regression.
+
+The project also taught us that research data is not free: we had to request access from the dataset authors. Furthermore, the most expensive task was neither model training nor evaluation, rather cleaning and pre-processing the data took far longer.
+
+Future research should add more of the original paper's datasets, attempt pruned forests and other simple models, repeat the experiments with several random seeds, include Botometer as a baseline comparison, and should be funded with a meager grant.
+
+%% =====================================================================
+\section{Code and Reproducibility}
+All code is publicly available at
+\url{https://github.com/chrisbcarl/sjsu.CMPE-257.ml-social-bot-detection}.
+The notebook \texttt{classifier.ipynb} runs every experiment in this report in order, \texttt{results/} holds the cached data-selection scores, and \texttt{pyproject.toml} lists the dependencies (\texttt{poetry install}). Both datasets are licensed for research use only and are too large for GitHub (TwiBot-22 exceeds 100\,GB), so the repository does not include them. Instead, the \texttt{README.md} links to the official request pages for \texttt{cresci-17}~\cite{cresci2017paradigm} and \texttt{TwiBot-22}~\cite{feng2022twibot}. Once obtained, the data goes in \texttt{data/cresci-17/} and \texttt{data/twibot-22/}, and the notebook can be run serially. With fixed random seeds, it reproduces the reported numbers; the Random Forest data selection takes roughly 5-10 minutes and is skipped when the cached results are present.
+
+%% Places any figures/tables still waiting BEFORE the references.
+\FloatBarrier
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

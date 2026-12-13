@@ -2,14 +2,6 @@
 SJSU 2026F CMPE 257 - Scalable and Generalizable Social Bot Detection through Data Selection - implementation
 
 
-# Setup
-```bash
-# request the data from the researchers
-poetry install
-jupyter notebook ./classifier.ipynb
-```
-
-
 # Paper
 [Scalable and Generalizable Social Bot Detection through Data Selection](https://doi.org/10.1609/aaai.v34i01.5460)
 - Kai-Cheng Yang
@@ -19,7 +11,6 @@ jupyter notebook ./classifier.ipynb
 
 
 # Conclusions
-
 - "No dataset can generalize well on other datasets."
 
     > CONFIRMED - `cresci-17` did not generalize well to `twibot-22`
@@ -28,12 +19,28 @@ jupyter notebook ./classifier.ipynb
 
     > CONFIRMED - `cresci-17` could be data selected to improve generalizability.
 
-    |Test                      |Features|AUC      |
-    |---                       |---     |---      |
-    |cresci-17 cross-validation|20      |0.998    |
-    |cresci-17 cross-validation|16      |0.994    |
-    |cresci-17 → TwiBot-22     |16      |**0.606**|
+    |Test                                                                        |Features|Data Selection|AUC      |
+    |---                                                                         |---     |---           |---      |
+    |$\text{cresci-17}$ cross-validation                                         |20      |-             |0.998    |
+    |$\text{cresci-17}$ cross-validation                                         |16      |-             |0.994    |
+    |$\text{cresci-17} \rightarrow \text{TwiBot-22} + \text{Random Forest}$      |16      |$\times$      |**0.606**|
+    |$\text{cresci-17} \rightarrow \text{TwiBot-22} + \text{Random Forest}$      |16      |$\checkmark$  |**0.649**|
+    |$\text{cresci-17} \rightarrow \text{TwiBot-22} + \text{Logistic Regression}$|16      |$\checkmark$  |**0.707**|
 
+
+## Reports and Files
+- [Proposal](./paper/proposal/project-proposal.pdf)
+- [Presentation](./paper/presentation/final-presentation.pdf)
+- [Report](./paper/final-report/final-report-257-carl_zepeda-silva.pdf)
+
+
+
+# Setup
+```bash
+# request the data from the researchers
+poetry install
+jupyter notebook ./classifier.ipynb
+```
 
 # Datasets
 ## cresci-17
@@ -52,7 +59,7 @@ jupyter notebook ./classifier.ipynb
 
 
 # Authors
-|Name             |Email                       |Github Username     |Contributions                                     |
-|---              |---                         |---                 |---                                               |
-|Chris Carl       |<chris.carl@sjsu.edu>       |chrisbcarl          |data acquisition, slides, secondary implementation|
-|Jehu Zepeda-Silva|<jehu.zepeda-silva@sjsu.edu>|jehuzepeda-silva-rgb|primary implementation                            |
+|Name             |Email                       |Github Username     |Contributions                                                     |
+|---              |---                         |---                 |---                                                               |
+|Chris Carl       |<chris.carl@sjsu.edu>       |chrisbcarl          |data acquisition, secondary implementation, presentation, paper-v2|
+|Jehu Zepeda-Silva|<jehu.zepeda-silva@sjsu.edu>|jehuzepeda-silva-rgb|primary implementation, paper-v1                                  |
