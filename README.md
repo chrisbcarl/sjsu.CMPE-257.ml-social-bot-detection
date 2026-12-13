@@ -38,7 +38,8 @@ SJSU 2026F CMPE 257 - Scalable and Generalizable Social Bot Detection through Da
 # Setup
 ```bash
 # request the data from the researchers
-poetry install
+# extract each to ./data/twibot-22, ./data/cresci-17 respectively
+poetry install  # python -m venv ./venv; source ./venv/bin/activate; pip install -r requirements
 jupyter notebook ./classifier.ipynb
 ```
 
